@@ -6,9 +6,11 @@ namespace AssemblyAI;
 
 use AssemblyAI\Http\HttpClient;
 use AssemblyAI\Parameters\TranscriptParams;
+use AssemblyAI\Resources\DictationResource;
 use AssemblyAI\Resources\FileResource;
 use AssemblyAI\Resources\LemurResource;
 use AssemblyAI\Resources\RealtimeResource;
+use AssemblyAI\Resources\SyncResource;
 use AssemblyAI\Resources\TranscriptResource;
 use AssemblyAI\ValueObjects\Transcript;
 use Psr\Http\Client\ClientInterface as PsrClientInterface;
@@ -24,6 +26,8 @@ class AssemblyAIClient
     private ?TranscriptResource $transcriptResource = null;
     private ?LemurResource $lemurResource = null;
     private ?RealtimeResource $realtimeResource = null;
+    private ?SyncResource $syncResource = null;
+    private ?DictationResource $dictationResource = null;
 
     public function __construct(
         string|Config $config,
@@ -64,6 +68,9 @@ class AssemblyAIClient
         return $this->fileResource ??= new FileResource($this->httpClient, $this->config);
     }
 
+    /**
+     * @deprecated LeMUR was deprecated on March 31, 2026. Use Speech Understanding or LLM Gateway instead.
+     */
     public function lemur(): LemurResource
     {
         return $this->lemurResource ??= new LemurResource($this->httpClient, $this->config);
@@ -72,6 +79,16 @@ class AssemblyAIClient
     public function realtime(): RealtimeResource
     {
         return $this->realtimeResource ??= new RealtimeResource($this->httpClient, $this->config);
+    }
+
+    public function sync(): SyncResource
+    {
+        return $this->syncResource ??= new SyncResource($this->httpClient, $this->config);
+    }
+
+    public function dictation(): DictationResource
+    {
+        return $this->dictationResource ??= new DictationResource($this->httpClient, $this->config);
     }
 
     /**

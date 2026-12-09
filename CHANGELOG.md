@@ -5,6 +5,34 @@ All notable changes to `alex-volga/assemblyai-php` will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2026-12-09
+
+### Added
+- **Sync Speech-to-Text API** support via `$client->sync()` (`SyncResource`, `SyncTranscript`):
+  - Single-request transcription for finished recordings (`transcribe()`, `POST /v1/transcribe`), live audio (`transcribeLive()`, `POST /v1/transcribe/live`), and connection pre-warming (`warm()`, `GET /v1/warm`).
+  - `X-AAI-Model` header support and global/US/EU `syncBaseUrl` configuration in `Config`.
+- **Dictation API** support via `$client->dictation()` (`DictationResource`, `DictationParams`, `DictationResponse`, `RewriteMode`):
+  - Single-request transcription + LLM cleanup/rewrite for finished recordings (`transcribe()`, `POST /v1/transcribe`) and live audio (`transcribeLive()`, `POST /v1/transcribe/live`).
+  - Support for `rewrite_mode` (`fast` / `smart`), `llm_instruction`, and `llm` (LLM Gateway chat completions / saved prompts), plus `llm_response` and `llm_error` response fields.
+  - Global/US/EU `dictationBaseUrl` configuration in `Config`.
+- **New Speech Models & Domains:**
+  - Added `SpeechModel::AssemblyAIStt37` (`assemblyai-stt-3-7`), `AssemblyAIStt37Realtime`, `AssemblyAIStt37RealtimeAgent`, and `Universal36Pro` (`universal-3-6-pro`).
+  - Added `Domain` enum (`MedicalV1`, `VeterinaryV1`) for `TranscriptParams::withDomain()`.
+- **Speech Understanding Builders:**
+  - Added `TranscriptParams::withSpeakerIdentification()`, `withTranslation()`, and `withCustomFormatting()`.
+  - Added `translatedTexts` (`translated_texts`) to `Transcript` and `Utterance`.
+- **Diarization & Multichannel Response Fields:**
+  - Added `speakerConfidence` (`speaker_confidence`) to `Word` and `Utterance`.
+  - Added `channel` to `Utterance` for multichannel + diarization responses.
+- **Rate-Limit Handling on Polling:**
+  - Added `Retry-After` parsing to `RateLimitException` and automatic rate-limit backoff in `TranscriptResource::waitUntilReady()`.
+- Added `HttpClient::postMultipart()` for multipart/form-data requests.
+
+### Changed
+- Updated `HttpClient::SDK_VERSION` to `1.4.0`.
+- Deprecated `LemurResource` and `AssemblyAIClient::lemur()` (LeMUR was retired on March 31, 2026).
+- Deprecated `SpeechModel::Universal36ProPreview` and `SpeechModel::Universal3Pro`.
+
 ## [1.3.0] - 2026-11-06
 
 ### Added

@@ -8,6 +8,7 @@ final readonly class Utterance
 {
     /**
      * @param list<Word> $words
+     * @param array<string, string>|null $translatedTexts
      */
     public function __construct(
         public string $speaker,
@@ -16,6 +17,9 @@ final readonly class Utterance
         public int $end,
         public float $confidence,
         public array $words = [],
+        public ?float $speakerConfidence = null,
+        public ?int $channel = null,
+        public ?array $translatedTexts = null,
     ) {
     }
 
@@ -33,6 +37,15 @@ final readonly class Utterance
             }
         }
 
+        /** @var array<string, string>|null $translatedTexts */
+        $translatedTexts = null;
+        if (isset($data['translated_texts']) && is_array($data['translated_texts'])) {
+            $translatedTexts = [];
+            foreach ($data['translated_texts'] as $lang => $translatedText) {
+                $translatedTexts[(string) $lang] = (string) $translatedText;
+            }
+        }
+
         return new self(
             speaker: (string) ($data['speaker'] ?? ''),
             text: (string) ($data['text'] ?? ''),
@@ -40,6 +53,9 @@ final readonly class Utterance
             end: (int) ($data['end'] ?? 0),
             confidence: (float) ($data['confidence'] ?? 0.0),
             words: $words,
+            speakerConfidence: isset($data['speaker_confidence']) ? (float) $data['speaker_confidence'] : null,
+            channel: isset($data['channel']) ? (int) $data['channel'] : null,
+            translatedTexts: $translatedTexts,
         );
     }
 }

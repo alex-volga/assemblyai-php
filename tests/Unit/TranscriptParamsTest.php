@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AssemblyAI\Tests\Unit;
 
+use AssemblyAI\Enums\Domain;
 use AssemblyAI\Enums\PiiPolicy;
 use AssemblyAI\Enums\PiiSubstitution;
 use AssemblyAI\Enums\SpeechModel;
@@ -214,6 +215,7 @@ final class TranscriptParamsTest extends TestCase
         $this->assertSame(0.5, $array['temperature']);
         $this->assertSame('speaker', $array['remove_audio_tags']);
         $this->assertSame(['en', 'es'], $array['language_codes']);
+        $this->assertArrayNotHasKey('language_detection', $array);
         $this->assertSame(0.85, $array['language_confidence_threshold']);
         $this->assertSame('fallback', $array['language_detection_options']['on_no_speech_detected']);
         $this->assertSame(2, $array['speaker_options']['min_speakers_expected']);
@@ -254,5 +256,60 @@ final class TranscriptParamsTest extends TestCase
             ['from' => ['dicarlo'], 'to' => 'Decarlo'],
             ['from' => ['assembly ai'], 'to' => 'AssemblyAI'],
         ], $array['custom_spelling']);
+    }
+
+    public function testLanguageCodesExcludesLanguageDetection(): void
+    {
+        $params = TranscriptParams::create('https://example.com/audio.mp3')
+            ->withLanguageDetection(true)
+            ->withLanguageCodes(['en', 'es']);
+
+        $array = $params->toArray();
+        $this->assertSame(['en', 'es'], $array['language_codes']);
+        $this->assertArrayNotHasKey('language_detection', $array);
+
+        $fromConstructor = new TranscriptParams(
+            audioUrl: 'https://example.com/audio.mp3',
+            languageDetection: true,
+            languageCodes: ['en', 'uk'],
+        );
+
+        $constructorArray = $fromConstructor->toArray();
+        $this->assertSame(['en', 'uk'], $constructorArray['language_codes']);
+        $this->assertArrayNotHasKey('language_detection', $constructorArray);
+    }
+
+    public function testNewModelsDomainAndSpeechUnderstandingBuilders(): void
+    {
+        $params = TranscriptParams::create('https://example.com/audio.mp3')
+            ->withSpeechModels([SpeechModel::AssemblyAIStt37, SpeechModel::Universal36Pro])
+            ->withDomain(Domain::VeterinaryV1)
+            ->withSpeakerIdentification('role', ['Veterinarian', 'Client'], SummaryEffort::Medium)
+            ->withTranslation(['es', 'uk'], formal: true, matchOriginalUtterance: true)
+            ->withCustomFormatting(['date' => 'YYYY-MM-DD', 'phone_number' => true]);
+
+        $array = $params->toArray();
+
+        $this->assertSame(['assemblyai-stt-3-7', 'universal-3-6-pro'], $array['speech_models']);
+        $this->assertSame('veterinary-v1', $array['domain']);
+        $this->assertTrue($array['speaker_labels']);
+        $this->assertSame([
+            'request' => [
+                'speaker_identification' => [
+                    'speaker_type' => 'role',
+                    'known_values' => ['Veterinarian', 'Client'],
+                    'effort' => 'medium',
+                ],
+                'translation' => [
+                    'target_languages' => ['es', 'uk'],
+                    'formal' => true,
+                    'match_original_utterance' => true,
+                ],
+                'custom_formatting' => [
+                    'date' => 'YYYY-MM-DD',
+                    'phone_number' => true,
+                ],
+            ],
+        ], $array['speech_understanding']);
     }
 }

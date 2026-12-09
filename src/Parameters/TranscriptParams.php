@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AssemblyAI\Parameters;
 
+use AssemblyAI\Enums\Domain;
 use AssemblyAI\Enums\PiiPolicy;
 use AssemblyAI\Enums\PiiSubstitution;
 use AssemblyAI\Enums\SpeechModel;
@@ -71,7 +72,7 @@ final class TranscriptParams
         public ?array $speechUnderstanding = null,
         public ?bool $multichannel = null,
         public ?int $contentSafetyConfidence = null,
-        public ?string $domain = null,
+        public Domain|string|null $domain = null,
         public ?array $languageCodes = null,
         public ?float $languageConfidenceThreshold = null,
         public ?array $languageDetectionOptions = null,
@@ -144,7 +145,7 @@ final class TranscriptParams
     public function withLanguageCodes(array $codes): self
     {
         $this->languageCodes = $codes;
-        $this->languageDetection = true;
+        $this->languageDetection = null;
         return $this;
     }
 
@@ -251,7 +252,7 @@ final class TranscriptParams
         return $this;
     }
 
-    public function withDomain(?string $domain): self
+    public function withDomain(Domain|string|null $domain): self
     {
         $this->domain = $domain;
         return $this;
@@ -345,6 +346,62 @@ final class TranscriptParams
         $req = $this->speechUnderstanding['request'] ?? [];
         $this->speechUnderstanding['request'] = array_merge($req, $request);
         return $this;
+    }
+
+    /**
+     * Configure Speech Understanding Speaker Identification.
+     *
+     * @param string $speakerType 'name' or 'role'
+     * @param list<string> $knownValues
+     */
+    public function withSpeakerIdentification(
+        string $speakerType,
+        array $knownValues,
+        SummaryEffort|string|null $effort = null,
+    ): self {
+        $this->speakerLabels ??= true;
+        $config = [
+            'speaker_type' => $speakerType,
+            'known_values' => $knownValues,
+        ];
+        if ($effort !== null) {
+            $config['effort'] = $effort instanceof SummaryEffort ? $effort->value : (string) $effort;
+        }
+
+        return $this->withSpeechUnderstanding(['speaker_identification' => $config]);
+    }
+
+    /**
+     * Configure Speech Understanding Translation.
+     *
+     * @param list<string> $targetLanguages
+     */
+    public function withTranslation(
+        array $targetLanguages,
+        ?bool $formal = null,
+        ?bool $matchOriginalUtterance = null,
+    ): self {
+        $config = [
+            'target_languages' => $targetLanguages,
+        ];
+        if ($formal !== null) {
+            $config['formal'] = $formal;
+        }
+        if ($matchOriginalUtterance !== null) {
+            $config['match_original_utterance'] = $matchOriginalUtterance;
+        }
+
+        return $this->withSpeechUnderstanding(['translation' => $config]);
+    }
+
+    /**
+     * Configure Speech Understanding Custom Formatting.
+     *
+     * @param array<string, mixed> $options
+     */
+    public function withCustomFormatting(array $options): self
+    {
+        return $this->withSpeechUnderstanding(['custom_formatting' => $options]);
     }
 
     /**
@@ -577,7 +634,7 @@ final class TranscriptParams
             'entity_detection' => $this->entityDetection,
             'custom_spelling' => $customSpelling,
             'disfluencies' => $this->disfluencies,
-            'domain' => $this->domain,
+            'domain' => $this->domain instanceof Domain ? $this->domain->value : $this->domain,
             'prompt' => $this->prompt,
             'keyterms_prompt' => $this->keytermsPrompt,
             'speech_threshold' => $this->speechThreshold,
@@ -618,6 +675,10 @@ final class TranscriptParams
             unset($merged['summarization']);
         }
         unset($merged['summary_model'], $merged['summary_type']);
+
+        if (isset($merged['language_codes'])) {
+            unset($merged['language_detection']);
+        }
 
         return array_filter($merged, static fn ($v) => $v !== null);
     }

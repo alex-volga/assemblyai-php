@@ -13,6 +13,12 @@ final readonly class Config
 {
     public const string DEFAULT_BASE_URL = 'https://api.assemblyai.com';
     public const string EU_BASE_URL = 'https://api.eu.assemblyai.com';
+    public const string DEFAULT_SYNC_BASE_URL = 'https://sync.assemblyai.com';
+    public const string US_SYNC_BASE_URL = 'https://sync.us.assemblyai.com';
+    public const string EU_SYNC_BASE_URL = 'https://sync.eu.assemblyai.com';
+    public const string DEFAULT_DICTATION_BASE_URL = 'https://dictation.assemblyai.com';
+    public const string US_DICTATION_BASE_URL = 'https://dictation.us.assemblyai.com';
+    public const string EU_DICTATION_BASE_URL = 'https://dictation.eu.assemblyai.com';
     public const float DEFAULT_TIMEOUT = 60.0;
     public const int DEFAULT_POLL_INTERVAL = 3;
     public const int DEFAULT_POLL_TIMEOUT = 300;
@@ -27,13 +33,17 @@ final readonly class Config
         public int $pollInterval = self::DEFAULT_POLL_INTERVAL,
         public int $pollTimeout = self::DEFAULT_POLL_TIMEOUT,
         public array $additionalHeaders = [],
+        public string $syncBaseUrl = self::DEFAULT_SYNC_BASE_URL,
+        public string $dictationBaseUrl = self::DEFAULT_DICTATION_BASE_URL,
     ) {
         if (trim($this->apiKey) === '') {
             throw new InvalidArgumentException('AssemblyAI API key cannot be empty.');
         }
 
-        if (filter_var($this->baseUrl, FILTER_VALIDATE_URL) === false) {
-            throw new InvalidArgumentException(sprintf('Invalid base URL: "%s".', $this->baseUrl));
+        foreach ([$this->baseUrl, $this->syncBaseUrl, $this->dictationBaseUrl] as $url) {
+            if (filter_var($url, FILTER_VALIDATE_URL) === false) {
+                throw new InvalidArgumentException(sprintf('Invalid base URL: "%s".', $url));
+            }
         }
 
         if ($this->timeout <= 0) {
@@ -68,6 +78,8 @@ final readonly class Config
             pollInterval: $pollInterval,
             pollTimeout: $pollTimeout,
             additionalHeaders: $additionalHeaders,
+            syncBaseUrl: self::EU_SYNC_BASE_URL,
+            dictationBaseUrl: self::EU_DICTATION_BASE_URL,
         );
     }
 }

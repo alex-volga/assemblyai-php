@@ -16,6 +16,7 @@ final readonly class Transcript
      * @param list<Entity> $entities
      * @param list<string>|null $speechModels
      * @param array<string, mixed>|null $speechUnderstanding
+     * @param array<string, string>|null $translatedTexts
      * @param array<string, mixed> $raw
      */
     public function __construct(
@@ -45,6 +46,7 @@ final readonly class Transcript
         public ?array $speechUnderstanding = null,
         public ?bool $multichannel = null,
         public ?int $audioChannels = null,
+        public ?array $translatedTexts = null,
     ) {
     }
 
@@ -140,6 +142,15 @@ final readonly class Transcript
             ? $data['speech_understanding']
             : null;
 
+        /** @var array<string, string>|null $translatedTexts */
+        $translatedTexts = null;
+        if (isset($data['translated_texts']) && is_array($data['translated_texts'])) {
+            $translatedTexts = [];
+            foreach ($data['translated_texts'] as $lang => $translatedText) {
+                $translatedTexts[(string) $lang] = (string) $translatedText;
+            }
+        }
+
         return new self(
             id: (string) ($data['id'] ?? ''),
             status: $status,
@@ -167,6 +178,7 @@ final readonly class Transcript
             speechUnderstanding: $speechUnderstanding,
             multichannel: isset($data['multichannel']) ? (bool) $data['multichannel'] : (isset($data['dual_channel']) ? (bool) $data['dual_channel'] : null),
             audioChannels: isset($data['audio_channels']) ? (int) $data['audio_channels'] : null,
+            translatedTexts: $translatedTexts,
         );
     }
 

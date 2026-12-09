@@ -7,6 +7,7 @@ namespace AssemblyAI\Resources;
 use AssemblyAI\Config;
 use AssemblyAI\Enums\SubtitleFormat;
 use AssemblyAI\Exceptions\ClientException;
+use AssemblyAI\Exceptions\RateLimitException;
 use AssemblyAI\Exceptions\TimeoutException;
 use AssemblyAI\Exceptions\TranscriptionFailedException;
 use AssemblyAI\Http\HttpClient;
@@ -212,7 +213,21 @@ final class TranscriptResource extends AbstractResource
         $startTime = microtime(true);
 
         while (true) {
-            $transcript = $this->get($id);
+            try {
+                $transcript = $this->get($id);
+            } catch (RateLimitException $e) {
+                $waitSeconds = $e->getRetryAfter() ?? $interval;
+                if ((microtime(true) - $startTime) + $waitSeconds >= $maxWait) {
+                    throw new TimeoutException(
+                        sprintf('Transcription timed out after rate limit waiting for ID: %s', $id),
+                        previous: $e,
+                    );
+                }
+                if ($waitSeconds > 0) {
+                    sleep($waitSeconds);
+                }
+                continue;
+            }
 
             if ($onPoll !== null) {
                 $onPoll($transcript);

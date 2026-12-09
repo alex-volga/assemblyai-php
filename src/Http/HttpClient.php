@@ -13,6 +13,7 @@ use AssemblyAI\Exceptions\ServerException;
 use AssemblyAI\Exceptions\ValidationException;
 use GuzzleHttp\Client as GuzzleClient;
 use GuzzleHttp\Psr7\HttpFactory;
+use GuzzleHttp\Psr7\MultipartStream;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface as PsrClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
@@ -22,7 +23,7 @@ use Psr\Http\Message\StreamInterface;
 
 final class HttpClient
 {
-    private const string SDK_VERSION = '1.0.0';
+    private const string SDK_VERSION = '1.4.0';
 
     private PsrClientInterface $client;
     private RequestFactoryInterface $requestFactory;
@@ -83,30 +84,86 @@ final class HttpClient
     {
         $uri = $this->buildUri($path);
         $request = $this->createRequest('POST', $uri, $headers);
-
-        if (is_resource($body)) {
-            $stream = $this->streamFactory->createStreamFromResource($body);
-        } elseif ($body instanceof StreamInterface) {
-            $stream = $body;
-        } elseif (is_string($body)) {
-            if (file_exists($body) && is_file($body)) {
-                $resource = fopen($body, 'rb');
-                if ($resource === false) {
-                    throw new ClientException(sprintf('Failed to open audio file: %s', $body));
-                }
-                $stream = $this->streamFactory->createStreamFromResource($resource);
-            } else {
-                $stream = $this->streamFactory->createStream($body);
-            }
-        } else {
-            throw new ClientException('Invalid body provided for upload. Expected file path, resource or StreamInterface.');
-        }
+        $stream = $this->resolveBodyStream($body);
 
         $request = $request
             ->withHeader('Content-Type', 'application/octet-stream')
             ->withBody($stream);
 
         return $this->send($request);
+    }
+
+    /**
+     * Send a multipart/form-data POST request with an audio part and optional JSON config part.
+     *
+     * @param string|resource|StreamInterface $audio
+     * @param array<string, mixed>|null $config
+     * @param array<string, string> $headers
+     */
+    public function postMultipart(
+        string $path,
+        mixed $audio,
+        ?array $config = null,
+        array $headers = [],
+        ?string $filename = null,
+    ): Response {
+        $uri = $this->buildUri($path);
+        $request = $this->createRequest('POST', $uri, $headers);
+
+        $resolvedFilename = $filename ?? (is_string($audio) && file_exists($audio) && is_file($audio) ? basename($audio) : 'audio.wav');
+
+        $elements = [
+            [
+                'name' => 'audio',
+                'contents' => $this->resolveBodyStream($audio),
+                'filename' => $resolvedFilename,
+            ],
+        ];
+
+        if ($config !== null && $config !== []) {
+            $elements[] = [
+                'name' => 'config',
+                'contents' => json_encode($config, JSON_THROW_ON_ERROR),
+                'headers' => ['Content-Type' => 'application/json'],
+            ];
+        }
+
+        $multipart = new MultipartStream($elements);
+
+        $request = $request
+            ->withHeader('Content-Type', 'multipart/form-data; boundary=' . $multipart->getBoundary())
+            ->withBody($multipart);
+
+        return $this->send($request);
+    }
+
+    /**
+     * @param string|resource|StreamInterface $body
+     */
+    private function resolveBodyStream(mixed $body): StreamInterface
+    {
+        if (is_resource($body)) {
+            return $this->streamFactory->createStreamFromResource($body);
+        }
+
+        if ($body instanceof StreamInterface) {
+            return $body;
+        }
+
+        if (is_string($body)) {
+            if (file_exists($body) && is_file($body)) {
+                $resource = fopen($body, 'rb');
+                if ($resource === false) {
+                    throw new ClientException(sprintf('Failed to open audio file: %s', $body));
+                }
+
+                return $this->streamFactory->createStreamFromResource($resource);
+            }
+
+            return $this->streamFactory->createStream($body);
+        }
+
+        throw new ClientException('Invalid body provided for upload. Expected file path, resource or StreamInterface.');
     }
 
     /**
@@ -208,10 +265,35 @@ final class HttpClient
             401, 403 => throw new AuthenticationException($message, $statusCode, $statusCode, $body),
             404 => throw new NotFoundException($message, $statusCode, $statusCode, $body),
             400, 422 => throw new ValidationException($message, $statusCode, $statusCode, $body),
-            429 => throw new RateLimitException($message, $statusCode, $statusCode, $body),
+            429 => throw new RateLimitException(
+                message: $message,
+                code: $statusCode,
+                statusCode: $statusCode,
+                responseBody: $body,
+                retryAfter: $this->parseRetryAfter($response->getHeaderLine('Retry-After')),
+            ),
             default => $statusCode >= 500
                 ? throw new ServerException($message, $statusCode, $statusCode, $body)
                 : throw new ClientException($message, $statusCode, $statusCode, $body),
         };
+    }
+
+    private function parseRetryAfter(string $header): ?int
+    {
+        $trimmed = trim($header);
+        if ($trimmed === '') {
+            return null;
+        }
+
+        if (ctype_digit($trimmed)) {
+            return (int) $trimmed;
+        }
+
+        $timestamp = strtotime($trimmed);
+        if ($timestamp !== false) {
+            return max(0, $timestamp - time());
+        }
+
+        return null;
     }
 }

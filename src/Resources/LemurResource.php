@@ -11,6 +11,9 @@ use AssemblyAI\Parameters\LemurSummaryParams;
 use AssemblyAI\Parameters\LemurTaskParams;
 use AssemblyAI\ValueObjects\LemurResponse;
 
+/**
+ * @deprecated LeMUR was deprecated on March 31, 2026. Use Speech Understanding or LLM Gateway instead.
+ */
 final class LemurResource extends AbstractResource
 {
     /**

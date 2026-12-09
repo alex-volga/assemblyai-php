@@ -251,4 +251,18 @@ final class TranscriptResourceTest extends TestCase
         $this->assertSame('Quick brown fox', $transcript->text);
         $this->assertCount(3, $mock->requests);
     }
+
+    public function testWaitUntilReadyRetriesOnRateLimitWithRetryAfter(): void
+    {
+        $mock = new MockHttpClient();
+        $mock->addJsonResponse(429, ['error' => 'Rate limit exceeded'], ['Retry-After' => '0']);
+        $mock->addJsonResponse(200, ['id' => 'tx-789', 'status' => 'completed', 'audio_url' => 'url', 'text' => 'Done']);
+
+        $client = new AssemblyAIClient('key', $mock);
+        $transcript = $client->transcripts()->waitUntilReady('tx-789', pollInterval: 1, timeout: 5);
+
+        $this->assertTrue($transcript->isCompleted());
+        $this->assertSame('Done', $transcript->text);
+        $this->assertCount(2, $mock->requests);
+    }
 }

@@ -12,6 +12,7 @@ final readonly class Word
         public int $end,
         public float $confidence,
         public ?string $speaker = null,
+        public ?float $speakerConfidence = null,
     ) {
     }
 
@@ -26,6 +27,7 @@ final readonly class Word
             end: (int) ($data['end'] ?? 0),
             confidence: (float) ($data['confidence'] ?? 0.0),
             speaker: isset($data['speaker']) ? (string) $data['speaker'] : null,
+            speakerConfidence: isset($data['speaker_confidence']) ? (float) $data['speaker_confidence'] : null,
         );
     }
 
@@ -40,6 +42,7 @@ final readonly class Word
             'end' => $this->end,
             'confidence' => $this->confidence,
             'speaker' => $this->speaker,
+            'speaker_confidence' => $this->speakerConfidence,
         ], static fn ($value) => $value !== null);
     }
 }

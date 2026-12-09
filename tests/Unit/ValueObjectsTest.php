@@ -234,4 +234,37 @@ final class ValueObjectsTest extends TestCase
         $this->assertSame(1500, $response->usage->inputTokens);
         $this->assertSame(200, $response->usage->outputTokens);
     }
+
+    public function testSpeakerConfidenceChannelAndTranslatedTexts(): void
+    {
+        $transcript = Transcript::fromArray([
+            'id' => 'tx-sp-1',
+            'status' => 'completed',
+            'audio_url' => 'https://example.com/audio.mp3',
+            'text' => 'Hello',
+            'translated_texts' => ['uk' => 'Привіт'],
+            'words' => [
+                ['text' => 'Hello', 'start' => 0, 'end' => 500, 'confidence' => 0.99, 'speaker' => 'A', 'speaker_confidence' => 0.91],
+            ],
+            'utterances' => [
+                [
+                    'speaker' => 'A',
+                    'text' => 'Hello',
+                    'start' => 0,
+                    'end' => 500,
+                    'confidence' => 0.99,
+                    'speaker_confidence' => 0.91,
+                    'channel' => 1,
+                    'translated_texts' => ['uk' => 'Привіт'],
+                    'words' => [],
+                ],
+            ],
+        ]);
+
+        $this->assertSame(['uk' => 'Привіт'], $transcript->translatedTexts);
+        $this->assertSame(0.91, $transcript->words[0]->speakerConfidence);
+        $this->assertSame(0.91, $transcript->utterances[0]->speakerConfidence);
+        $this->assertSame(1, $transcript->utterances[0]->channel);
+        $this->assertSame(['uk' => 'Привіт'], $transcript->utterances[0]->translatedTexts);
+    }
 }
